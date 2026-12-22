@@ -7,6 +7,7 @@ dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi>=0.168.4",
+    "mcp>=2.4.0",
     "pydantic-settings>=2.16.4",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn>=0.58.0",
@@ -36,7 +37,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "ASYNC", "RUF", "S", "N"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["app", "migrations", "tests"]
+files = ["app", "mcp_server", "migrations", "tests"]
 plugins = ["pydantic.mypy"]
 
 [tool.pytest]

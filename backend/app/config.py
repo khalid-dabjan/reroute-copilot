@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     db_connect_timeout_seconds: float = 3.0
 
+    # MCP server (python -m mcp_server). Compose runs it on an internal network only.
+    mcp_host: str = "127.0.0.1"
+    mcp_port: int = 8001
+    # Host headers the server answers to; each also matches with any port.
+    mcp_allowed_hosts: list[str] = ["localhost", "127.0.0.1", "mcp"]
+    mcp_allowed_origins: list[str] = []
+
 
 @lru_cache
 def get_settings() -> Settings:
