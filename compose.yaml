@@ -24,6 +24,11 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL_SIMPLE: ${LLM_MODEL_SIMPLE:-claude-haiku-5-5}
+      LLM_MODEL_UNUSUAL: ${LLM_MODEL_UNUSUAL:-claude-opus-5-6}
+      LLM_BUDGET_USD: ${LLM_BUDGET_USD:-2.00}
+      # mcp starts after this service, so the agent connects on first use and retries.
+      MCP_URL: http://mcp:8001/mcp
       POLICIES_DIR: /policies
     volumes:
       # Policies live outside the backend build context, so they are mounted read-only.
@@ -45,7 +50,7 @@ services:
       start_interval: 1s
 
   # Mock airline systems as MCP tools. Only on the internal network: no published port,
-  # no route out. The backend (from M5) and the Inspector reach it at http://mcp:8001/mcp.
+  # no route out. The backend and the Inspector reach it at http://mcp:8001/mcp.
   mcp:
     build: ./backend
     command: ["python", "-m", "mcp_server"]

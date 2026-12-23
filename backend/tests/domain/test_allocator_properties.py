@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 from app.domain.allocator import PinConflictError, allocate
 from app.domain.facts import AllocationResult, OptionStatus
 from app.domain.models import Booking, FlightOption, LoyaltyTier, Pin, PinReason
-from app.domain.rules import static_blocks
+from app.domain.rules import leaves_within_24_hours, makes_connection, static_blocks
 from tests.domain.factories import DISRUPTION, at, booking, flight, onward, pax
 
 LOCATORS = [f"BK{i:04d}" for i in range(8)]
@@ -20,7 +20,8 @@ def flights(draw: st.DrawFn) -> list[FlightOption]:
     result = []
     for i in range(count):
         day = draw(st.integers(0, 1))
-        depart_hour = draw(st.integers(5, 15))
+        # Hour 4 on day 1 is exactly 24 hours after the cancelled departure.
+        depart_hour = draw(st.integers(4, 15))
         result.append(
             flight(
                 f"FCR{100 + i}",
@@ -217,3 +218,27 @@ def test_facts_match_the_assignment(
                 # Leaving a booking out costs more than anything else, so an
                 # unassigned booking can have no free option left.
                 assert opt.status is not OptionStatus.AVAILABLE_NOT_CHOSEN
+
+
+@PROPERTY_SETTINGS
+@given(instances())
+def test_nobody_is_rerouted_while_a_direct_flight_within_24_hours_has_room(
+    instance: tuple[list[Booking], list[FlightOption], list[Pin]],
+) -> None:
+    result = solve(instance)
+    if result is None or result.solver_status != "OPTIMAL":
+        return
+    bs, fs, _ = instance
+    by_locator = {b.locator: b for b in bs}
+    by_key = {f.key: f for f in fs}
+    for o in result.outcomes:
+        b = by_locator[o.locator]
+        if o.flight_key is None or o.pinned or b.medical_urgent:
+            continue
+        chosen = by_key[o.flight_key]
+        if chosen.via is None or makes_connection(b, chosen, 90):
+            continue
+        for option in o.options:
+            f = by_key[option.flight_key]
+            if f.via is None and leaves_within_24_hours(f, DISRUPTION):
+                assert option.status is not OptionStatus.AVAILABLE_NOT_CHOSEN

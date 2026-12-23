@@ -73,6 +73,8 @@ def base_inputs() -> tuple[list[Booking], list[FlightOption], Disruption, Scenar
         if f.status == "scheduled"
     ]
     disruption = Disruption(
-        original_arrival=cancelled.arrives_at, disruption_date=cancelled.departure_date
+        original_departure=cancelled.departs_at,
+        original_arrival=cancelled.arrives_at,
+        disruption_date=cancelled.departure_date,
     )
     return bookings, flights, disruption, scenario

@@ -1,15 +1,9 @@
-import asyncio
 import hashlib
 from collections.abc import Sequence
 
 import pytest
 
-from app.config import Settings
 from app.db.models import EMBEDDING_DIMENSIONS
-from app.db.session import create_engine, create_sessionmaker
-from app.policy.documents import PolicyDocument, load_corpus
-from app.policy.embedding import Embedder, get_embedder
-from app.policy.ingest import ingest_policies
 
 
 class FakeEmbedder:
@@ -35,31 +29,3 @@ class FakeEmbedder:
 @pytest.fixture
 def fake_embedder() -> FakeEmbedder:
     return FakeEmbedder()
-
-
-@pytest.fixture(scope="session")
-def corpus(settings: Settings) -> list[PolicyDocument]:
-    return load_corpus(settings.policies_dir)
-
-
-@pytest.fixture(scope="session")
-def embedder(settings: Settings) -> Embedder:
-    return get_embedder(settings.embedding_model, settings.embedding_cache_dir)
-
-
-async def _ingest(settings: Settings, docs: list[PolicyDocument], embedder: Embedder) -> None:
-    engine = create_engine(settings)
-    try:
-        async with create_sessionmaker(engine)() as session, session.begin():
-            await ingest_policies(session, docs, embedder)
-    finally:
-        await engine.dispose()
-
-
-@pytest.fixture(scope="session")
-def ingested_corpus(
-    settings: Settings, migrated_db: None, corpus: list[PolicyDocument], embedder: Embedder
-) -> list[PolicyDocument]:
-    """The real policies with real embeddings, committed. The same state `make seed` leaves."""
-    asyncio.run(_ingest(settings, corpus, embedder))
-    return corpus

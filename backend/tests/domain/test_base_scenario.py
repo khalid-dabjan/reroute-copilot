@@ -37,6 +37,10 @@ def test_base_scenario_places_everyone_sensibly() -> None:
     berg = flights[result.outcome(loc["Berg"]).flight_key or ""]
     assert berg.departure_date == DISRUPTION.disruption_date + timedelta(days=1)
 
+    # 35 direct seats leave within 24 hours for 40 people, so exactly 5 go via CDG.
+    rerouted = [o for o in result.outcomes if flights[o.flight_key or ""].via]
+    assert sum(o.party_size for o in rerouted) == 5
+
     raman, weiss = result.outcome(loc["Raman"]), result.outcome(loc["Weiss"])
     assert raman.flight_key == weiss.flight_key
 

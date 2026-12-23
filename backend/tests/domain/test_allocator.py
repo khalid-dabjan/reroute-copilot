@@ -238,3 +238,53 @@ def test_result_is_identical_for_shuffled_input() -> None:
 def test_duplicate_locators_are_rejected() -> None:
     with pytest.raises(ValueError, match="duplicate"):
         allocate([booking("SAMEXX"), booking("SAMEXX")], [LATE], DISRUPTION)
+
+
+def test_a_pin_that_gives_up_the_connection_is_lost_not_unreachable() -> None:
+    early = flight("FCR103", departs=(9, 0), arrives=(15, 0))
+    late = flight("FCR105", departs=(14, 0), arrives=(21, 0))
+    connecting = booking("AAAAAA", onward=onward(at(0, 17)))
+    free = allocate([connecting], [early, late], DISRUPTION).outcome("AAAAAA")
+    pin = Pin(locator="AAAAAA", flight_key=late.key, reason=PinReason.MANAGER)
+    pinned = allocate([connecting], [early, late], DISRUPTION, pins=[pin]).outcome("AAAAAA")
+    assert free.connection.status is ConnectionStatus.KEPT
+    assert pinned.connection.status is ConnectionStatus.LOST
+    # The manager's choice does not make the booking more or less urgent.
+    assert pinned.priority == free.priority
+
+
+DIRECT_24H = flight("FCR101", day=1, departs=(4, 0), arrives=(11, 30), seats=1)
+DIRECT_LATER = flight("FCR101", day=1, departs=(4, 1), arrives=(11, 30), seats=1)
+
+
+def test_a_direct_flight_exactly_24_hours_later_comes_before_a_reroute() -> None:
+    assert allocate([booking("PLAIN1")], [VIA, DIRECT_24H], DISRUPTION).outcome(
+        "PLAIN1"
+    ).flight_key == (DIRECT_24H.key)
+    # One minute past 24 hours, the reroute is allowed and arrives much earlier.
+    later = allocate([booking("PLAIN1")], [VIA, DIRECT_LATER], DISRUPTION)
+    assert later.outcome("PLAIN1").flight_key == VIA.key
+
+
+def test_only_the_bookings_that_do_not_fit_are_rerouted_most_urgent_first() -> None:
+    gold = booking("GOLD01", pax(tier=LoyaltyTier.GOLD))
+    result = allocate([gold, booking("PLAIN1")], [VIA, DIRECT_24H], DISRUPTION)
+    assert result.outcome("GOLD01").flight_key == VIA.key
+    assert result.outcome("PLAIN1").flight_key == DIRECT_24H.key
+
+
+def test_a_medical_need_may_be_rerouted_to_arrive_sooner() -> None:
+    result = allocate([booking("MEDIC1", medical=True)], [VIA, DIRECT_24H], DISRUPTION)
+    assert result.outcome("MEDIC1").flight_key == VIA.key
+
+
+def test_a_reroute_that_alone_keeps_the_connection_is_allowed() -> None:
+    connecting = booking("ONWARD", onward=onward(at(0, 20)))
+    result = allocate([connecting], [VIA, DIRECT_24H], DISRUPTION)
+    assert result.outcome("ONWARD").flight_key == VIA.key
+    assert result.outcome("ONWARD").connection.status is ConnectionStatus.KEPT
+
+
+def test_the_reroute_rule_never_leaves_a_booking_behind() -> None:
+    result = allocate([booking("PLAIN1"), booking("PLAIN2")], [VIA, DIRECT_24H], DISRUPTION)
+    assert result.unassigned == ()

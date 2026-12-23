@@ -67,6 +67,7 @@ class OptionFact(_Frozen):
     delay_minutes: int
     keeps_connection: bool | None
     status: OptionStatus
+    has_room: bool  # seats for the whole booking, next to everyone else in the plan
     blocked_by: tuple[BlockRule, ...] = ()
     taken_by: tuple[str, ...] = ()
 
@@ -144,13 +145,14 @@ def _option(b: Booking, f: FlightOption, s: SolvedInput, occupants: list[Booking
     pin = s.pins.get(b.locator)
     blocks = static_blocks(b, f, s.disruption, pinned_key=pin.flight_key if pin else None)
     others = [o for o in occupants if o.locator != b.locator]
+    has_room = sum(o.party_size for o in others) + b.party_size <= f.seats_available
     status = OptionStatus.AVAILABLE_NOT_CHOSEN
     taken_by: tuple[str, ...] = ()
     if s.assignment[b.locator] == f.key:
         status = OptionStatus.CHOSEN
     elif blocks:
         status = OptionStatus.BLOCKED
-    elif sum(o.party_size for o in others) + b.party_size > f.seats_available:
+    elif not has_room:
         status = OptionStatus.SEATS_TAKEN
         taken_by = tuple(o.locator for o in others)
     elif sum(o.wheelchair_count for o in others) + b.wheelchair_count > f.wheelchair_limit:
@@ -163,6 +165,7 @@ def _option(b: Booking, f: FlightOption, s: SolvedInput, occupants: list[Booking
         delay_minutes=delay_minutes(f, s.disruption),
         keeps_connection=makes_connection(b, f, s.min_connection_minutes),
         status=status,
+        has_room=has_room,
         blocked_by=blocks if status is OptionStatus.BLOCKED else (),
         taken_by=taken_by,
     )
@@ -173,7 +176,8 @@ def _connection(
 ) -> ConnectionFact:
     if b.onward is None:
         return ConnectionFact(status=ConnectionStatus.NONE, min_minutes=s.min_connection_minutes)
-    allowed = [o for o in options if o.status is not OptionStatus.BLOCKED]
+    # A pin is a choice, not a rule: a flight ruled out only by the pin was still possible.
+    allowed = [o for o in options if set(o.blocked_by) <= {BlockRule.PINNED_ELSEWHERE}]
     margin = None if chosen is None else connection_margin(b, chosen)
     if chosen is not None and makes_connection(b, chosen, s.min_connection_minutes):
         status = ConnectionStatus.KEPT

@@ -1,5 +1,7 @@
 """Static rules: facts about one booking on one flight, independent of other bookings."""
 
+from collections.abc import Sequence
+from datetime import timedelta
 from enum import StrEnum
 
 from app.domain.models import Booking, Disruption, FlightOption
@@ -47,3 +49,28 @@ def connection_margin(booking: Booking, flight: FlightOption) -> int | None:
 def makes_connection(booking: Booking, flight: FlightOption, min_minutes: int) -> bool | None:
     margin = connection_margin(booking, flight)
     return None if margin is None else margin >= min_minutes
+
+
+def leaves_within_24_hours(flight: FlightOption, disruption: Disruption) -> bool:
+    """Of the original departure. Exactly 24 hours counts (decision 0007)."""
+    return flight.departs_at - disruption.original_departure <= timedelta(hours=24)
+
+
+def avoids_a_reroute(
+    booking: Booking, allowed: Sequence[FlightOption], disruption: Disruption, min_connection: int
+) -> frozenset[str]:
+    """Flights this booking should leave to others while a direct one has room: reroutes, and
+    direct flights after 24 hours. Rebooking policy section 4 (decision 0007).
+
+    Empty for a medical need, which takes the flight that arrives soonest (special assistance
+    section 4), and when no direct flight within 24 hours is possible at all. A reroute that
+    keeps a connection no such direct flight can keep is fine too (missed connections 2)."""
+    direct = [f for f in allowed if f.via is None and leaves_within_24_hours(f, disruption)]
+    if booking.medical_urgent or not direct:
+        return frozenset()
+    direct_connects = any(makes_connection(booking, f, min_connection) for f in direct)
+    return frozenset(
+        f.key
+        for f in allowed
+        if f not in direct and (direct_connects or not makes_connection(booking, f, min_connection))
+    )

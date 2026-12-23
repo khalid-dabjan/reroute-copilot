@@ -30,7 +30,7 @@ This is a portfolio demo. The airline (Falcrest Air, flight prefix FCR), its pol
 
 - Python 3.12, uv, FastAPI (async), Pydantic v2, SQLAlchemy 2 async, Alembic
 - LangGraph with a Postgres checkpointer
-- Official MCP Python SDK for the server, MCP adapter for LangGraph on the client
+- Official MCP Python SDK for the server and for the agent's client (see decision 0005)
 - PostgreSQL with pgvector
 - OR-Tools CP-SAT for seat allocation
 - Anthropic API directly, model names set by environment variable (a stronger model for unusual cases, a cheaper one for simple text)
@@ -79,10 +79,11 @@ Keep this section up to date as they are created.
 
 - `make up`: start everything locally (db, backend on :8000, frontend on :5173). Creates `.env` from `.env.example` if missing.
 - `make down`: stop the containers, the Inspector included
-- `make check`: starts the Compose `db`, then ruff, ruff format check, mypy and pytest in `backend/` (the policy tests load the local embedding model, downloaded once to `~/.cache/fastembed`), and typecheck and oxlint in `frontend/`. Needs Docker, uv and Node 22.
+- `make check`: starts the Compose `db`, then ruff, ruff format check, mypy and pytest in `backend/` (tests use their own `<db>_test` database; `TEST_DB_SUFFIX=_x` gives a parallel pytest process another one; the policy tests load the local embedding model, downloaded once to `~/.cache/fastembed`), and typecheck and oxlint in `frontend/`. Needs Docker, uv and Node 22.
 - `make seed`: run migrations, ingest `policies/` (idempotent, downloads the embedding model once into a Compose volume) and load the base scenario as a new run inside the backend container; prints the `run_id`
 - `make approve ARGS="--booking ABC123 --flight FCR103"`: dev only, stores one approval in the newest run (or `--run <id>`; `--hotel CODE --rooms N` for hotels) and prints the arguments for the write tool
 - `make inspect`: start the MCP server (internal network only, `http://mcp:8001/mcp`) and the MCP Inspector, and print a link that connects to it
 - `make eval-retrieval`: policy search quality on the frozen 20-question set (recall@5 and MRR for vector, text and combined). Local and free; ingests policies first
+- Start an agent run (costs money, needs `ANTHROPIC_API_KEY` in `.env`, `make up` and `make seed` once): `curl -X POST localhost:8000/api/runs`, then `GET /api/runs/{id}`, `GET /api/runs/{id}/events` and `POST /api/runs/{id}/decisions`
 - `make eval`: live evaluation, costs money, never runs in CI
   $$

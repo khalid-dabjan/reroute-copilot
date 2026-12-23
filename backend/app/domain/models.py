@@ -90,5 +90,6 @@ class Pin(_Frozen):
 
 
 class Disruption(_Frozen):
+    original_departure: AwareDatetime
     original_arrival: AwareDatetime
     disruption_date: date

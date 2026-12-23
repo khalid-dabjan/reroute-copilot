@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,7 +18,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://reroute:reroute_local_only@localhost:5432/reroute"
     log_level: str = "INFO"
-    # Not used until M5. Optional so the skeleton runs without a key.
+    # Optional: everything except starting an agent run works without a key.
     anthropic_api_key: SecretStr | None = None
     db_connect_timeout_seconds: float = 3.0
 
@@ -27,6 +28,15 @@ class Settings(BaseSettings):
     # Host headers the server answers to; each also matches with any port.
     mcp_allowed_hosts: list[str] = ["localhost", "127.0.0.1", "mcp"]
     mcp_allowed_origins: list[str] = []
+
+    # The agent. The simple model reads notes and explains routine bookings.
+    llm_model_simple: str = "claude-haiku-5-5"
+    llm_model_unusual: str = "claude-opus-5-6"
+    llm_budget_usd: Decimal = Decimal("2.00")  # per run
+    llm_concurrency: int = 5
+    llm_timeout_seconds: float = 90.0
+    llm_max_retries: int = 2
+    mcp_url: str = "http://localhost:8001/mcp"
 
     # Policy search. Compose mounts the repo's policies/ folder at /policies.
     policies_dir: Path = _REPO_ROOT / "policies"

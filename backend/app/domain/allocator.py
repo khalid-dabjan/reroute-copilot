@@ -5,6 +5,9 @@ exactly one true. A booking is the unit of choice, so it can never be split.
 
 Cost units: priority x passengers x minutes. Delay of a booking that is not flexible counts
 `flexible_delay_divisor` times as much as delay of a flexible one.
+
+Three levels, each worth more than everything below it: place everyone, then reroute as few
+passengers as possible, then the least weighted delay.
 """
 
 from collections.abc import Iterable, Sequence
@@ -15,7 +18,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.domain.facts import AllocationResult, SolvedInput, build_result
 from app.domain.models import Booking, Disruption, FlightOption, Pin
 from app.domain.priority import PriorityResult, PriorityWeights, score_booking
-from app.domain.rules import delay_minutes, makes_connection, static_blocks
+from app.domain.rules import (
+    avoids_a_reroute,
+    delay_minutes,
+    makes_connection,
+    static_blocks,
+)
 
 
 class PinConflictError(ValueError):
@@ -125,18 +133,27 @@ class _Costs:
         for pair in _linked_pairs(bookings):
             people = sum(priorities[loc].score * by_locator[loc].party_size for loc in pair)
             self.split[pair] = people * config.flexible_delay_divisor * config.linked_split_minutes
+        # One rerouted passenger costs more than any amount of delay.
+        reroute_unit = self._worst_total(bookings) + 1
+        for b in bookings:
+            for key in avoids_a_reroute(
+                b, allowed[b.locator], disruption, config.min_connection_minutes
+            ):
+                self.assign[b.locator, key] += reroute_unit * b.party_size
         # Larger than every other cost put together, so leaving a booking out is never
         # cheaper than any arrangement that places it. Weighted by priority and party size,
         # so when seats run out the lowest-priority passengers are left out first.
-        worst_total = sum(
-            max((c for (loc, _), c in self.assign.items() if loc == b.locator), default=0)
-            for b in bookings
-        ) + sum(self.split.values())
-        self.unassigned_unit = worst_total + 1
+        self.unassigned_unit = self._worst_total(bookings) + 1
         self.unassigned = {
             b.locator: self.unassigned_unit * priorities[b.locator].score * b.party_size
             for b in bookings
         }
+
+    def _worst_total(self, bookings: Sequence[Booking]) -> int:
+        return sum(
+            max((c for (loc, _), c in self.assign.items() if loc == b.locator), default=0)
+            for b in bookings
+        ) + sum(self.split.values())
 
 
 def _allowed(
@@ -213,6 +230,35 @@ def _solve(model: cp_model.CpModel, config: AllocatorConfig) -> tuple[cp_model.C
     return solver, solver.status_name(status)
 
 
+def _priorities(
+    bookings: Sequence[Booking],
+    allowed: dict[str, list[FlightOption]],
+    disruption: Disruption,
+    weights: PriorityWeights,
+    config: AllocatorConfig,
+) -> dict[str, PriorityResult]:
+    return {
+        b.locator: score_booking(
+            b,
+            disruption,
+            weights,
+            connection_reachable=any(
+                makes_connection(b, f, config.min_connection_minutes) for f in allowed[b.locator]
+            ),
+        )
+        for b in bookings
+    }
+
+
+def score_all(
+    bookings: Sequence[Booking], flights: Sequence[FlightOption], disruption: Disruption
+) -> dict[str, PriorityResult]:
+    """Priorities before anything is allocated or pinned, as allocate() would compute them."""
+    ordered = _sorted_bookings(bookings)
+    allowed = _allowed(ordered, _sorted_flights(flights), disruption, {})
+    return _priorities(ordered, allowed, disruption, PriorityWeights(), AllocatorConfig())
+
+
 def allocate(
     bookings: Sequence[Booking],
     flights: Sequence[FlightOption],
@@ -229,17 +275,9 @@ def allocate(
     ordered_f = _sorted_flights(flights)
     pin_map = _check_pins(pins, ordered_b, ordered_f, disruption)
     allowed = _allowed(ordered_b, ordered_f, disruption, pin_map)
-    priorities = {
-        b.locator: score_booking(
-            b,
-            disruption,
-            weights,
-            connection_reachable=any(
-                makes_connection(b, f, config.min_connection_minutes) for f in allowed[b.locator]
-            ),
-        )
-        for b in ordered_b
-    }
+    # Urgency does not depend on pins, so it is scored on every flight the rules allow.
+    unpinned = _allowed(ordered_b, ordered_f, disruption, {})
+    priorities = _priorities(ordered_b, unpinned, disruption, weights, config)
     costs = _Costs(ordered_b, allowed, priorities, disruption, config)
     model, x = _build_model(ordered_b, ordered_f, allowed, pin_map, costs)
     solver, status = _solve(model, config)
@@ -261,4 +299,4 @@ def allocate(
     return build_result(solved, status, int(solver.objective_value))
 
 
-__all__ = ["AllocationError", "AllocatorConfig", "PinConflictError", "allocate"]
+__all__ = ["AllocationError", "AllocatorConfig", "PinConflictError", "allocate", "score_all"]

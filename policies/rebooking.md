@@ -21,7 +21,7 @@ All passengers on one booking are rebooked together on the same flight. A bookin
 
 ## 4. Routing via another airport
 
-If no direct flight is available within 24 hours of the original departure, the booking may be rerouted through another Falcrest Air hub, provided the total journey arrives no more than 12 hours later than the earliest direct option. A reroute must respect the minimum connection times in the missed connections policy, section 3.
+A flight that departs exactly 24 hours after the original departure counts as within 24 hours. If no direct flight is available within 24 hours of the original departure, the booking may be rerouted through another Falcrest Air hub, provided the total journey arrives no more than 12 hours later than the earliest direct option. A reroute must respect the minimum connection times in the missed connections policy, section 3.
 
 ## 5. Cabin changes
 

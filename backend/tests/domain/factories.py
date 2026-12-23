@@ -12,7 +12,9 @@ def at(day_offset: int, hour: int, minute: int = 0) -> datetime:
     return datetime(day.year, day.month, day.day, hour, minute, tzinfo=UTC)
 
 
-DISRUPTION = Disruption(original_arrival=at(0, 11, 30), disruption_date=DAY)
+DISRUPTION = Disruption(
+    original_departure=at(0, 4), original_arrival=at(0, 11, 30), disruption_date=DAY
+)
 
 
 def flight(
