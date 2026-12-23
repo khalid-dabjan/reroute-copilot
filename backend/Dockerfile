@@ -21,6 +21,9 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked
 
+# Owned by nonroot so the named volume mounted here is writable for the model download.
+RUN mkdir -p /home/nonroot/.cache/fastembed && chown -R nonroot:nonroot /home/nonroot/.cache
+
 ENV PATH="/app/.venv/bin:$PATH"
 ENTRYPOINT []
 USER nonroot

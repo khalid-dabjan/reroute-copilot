@@ -3,12 +3,15 @@
 import uuid
 from datetime import UTC, date, datetime
 
+from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Computed,
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     String,
@@ -16,6 +19,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 NAMING_CONVENTION = {
@@ -232,3 +236,43 @@ class OutboxMessage(Base):
     subject: Mapped[str] = mapped_column(String(200))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = _created_at()
+
+
+EMBEDDING_DIMENSIONS = 384
+
+# Section titles weigh more than body text in full-text ranking.
+_SEARCH_VECTOR_SQL = (
+    "setweight(to_tsvector('english', doc_title || ' ' || section_title), 'A') || "
+    "setweight(to_tsvector('english', body), 'B')"
+)
+
+
+class PolicySection(Base):
+    """One numbered section of a policy document. Reference data shared by every run."""
+
+    __tablename__ = "policy_sections"
+    __table_args__ = (
+        UniqueConstraint("doc_id", "version", "section_number"),
+        CheckConstraint(
+            "effective_to IS NULL OR effective_to >= effective_from", name="effective_dates"
+        ),
+        Index("ix_policy_sections_search_vector", "search_vector", postgresql_using="gin"),
+    )
+
+    # For example HOTEL-v2#3: document, version and section number.
+    section_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    doc_id: Mapped[str] = mapped_column(String(32))
+    version: Mapped[int] = mapped_column(Integer)
+    section_number: Mapped[int] = mapped_column(Integer)
+    doc_title: Mapped[str] = mapped_column(String(200))
+    section_title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    effective_from: Mapped[date] = mapped_column(Date)
+    effective_to: Mapped[date | None] = mapped_column(Date)
+    # sha256 of the embedded text and model name: unchanged hash means no re-embedding.
+    content_hash: Mapped[str] = mapped_column(String(64))
+    embedding: Mapped[list[float]] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS))
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR, Computed(_SEARCH_VECTOR_SQL, persisted=True)
+    )
+    ingested_at: Mapped[datetime] = _created_at()

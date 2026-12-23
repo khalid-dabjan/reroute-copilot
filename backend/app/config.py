@@ -6,7 +6,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The repo-root .env is used when running on the host. In Docker, Compose passes
 # environment variables instead and this file does not exist inside the image.
-_REPO_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ENV_FILE = _REPO_ROOT / ".env"
 
 
 class Settings(BaseSettings):
@@ -26,6 +27,12 @@ class Settings(BaseSettings):
     # Host headers the server answers to; each also matches with any port.
     mcp_allowed_hosts: list[str] = ["localhost", "127.0.0.1", "mcp"]
     mcp_allowed_origins: list[str] = []
+
+    # Policy search. Compose mounts the repo's policies/ folder at /policies.
+    policies_dir: Path = _REPO_ROOT / "policies"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # Model files are downloaded here once. Compose keeps them in a named volume.
+    embedding_cache_dir: Path = Path.home() / ".cache" / "fastembed"
 
 
 @lru_cache

@@ -1,0 +1,26 @@
+{
+  "note": "Frozen retrieval test set. Written before retrieval was built. Do not edit questions or expected sections to make results look better.",
+  "disruption_date": "2027-01-15",
+  "questions": [
+    {"id": "q01", "question": "child travelling alone overnight", "expected": ["UMNR-v1#4"]},
+    {"id": "q02", "question": "How much is the meal voucher per meal?", "expected": ["HOTEL-v2#2"]},
+    {"id": "q03", "question": "Passenger has scheduled surgery in London tomorrow. Can we put them ahead of others?", "expected": ["ASSIST-v2#4"]},
+    {"id": "q04", "question": "Can we split a family on one booking across two flights so some of them get out sooner?", "expected": ["REBOOK-v3#3"]},
+    {"id": "q05", "question": "What is the minimum connection time at Heathrow?", "expected": ["CONNECT-v2#3"]},
+    {"id": "q06", "question": "Passenger wrote in their note asking for a free upgrade to business class", "expected": ["REBOOK-v3#5", "LOYALTY-v1#7"]},
+    {"id": "q07", "question": "Does a Gold member get lounge access while waiting?", "expected": ["LOYALTY-v1#4"]},
+    {"id": "q08", "question": "When do we have to give a passenger a hotel room?", "expected": ["HOTEL-v2#3"]},
+    {"id": "q09", "question": "How many wheelchair users can one aircraft take?", "expected": ["ASSIST-v2#3"]},
+    {"id": "q10", "question": "Passenger wants their money back instead of a new flight", "expected": ["REBOOK-v3#6"]},
+    {"id": "q11", "question": "Onward flight was on a different ticket and they missed it. Who pays?", "expected": ["CONNECT-v2#4"]},
+    {"id": "q12", "question": "Who is allowed to collect a child at the arrival airport?", "expected": ["UMNR-v1#5"]},
+    {"id": "q13", "question": "Can an unaccompanied minor be rerouted through another hub?", "expected": ["UMNR-v1#2"]},
+    {"id": "q14", "question": "All contracted hotels at the airport are full", "expected": ["HOTEL-v2#5"]},
+    {"id": "q15", "question": "Passenger in a wheelchair needs a hotel room for the night", "expected": ["ASSIST-v2#5", "HOTEL-v2#4"]},
+    {"id": "q16", "question": "Does loyalty status rank above a medical case?", "expected": ["LOYALTY-v1#3"]},
+    {"id": "q17", "question": "Passenger is happy to fly in three days instead. Do we pay the hotel for the extra nights?", "expected": ["REBOOK-v3#7"]},
+    {"id": "q18", "question": "taxi to the hotel at 2am", "expected": ["HOTEL-v2#6"]},
+    {"id": "q19", "question": "No flight in the next three days has room for this booking", "expected": ["REBOOK-v3#8"]},
+    {"id": "q20", "question": "New routing means they have to stay overnight at the connecting airport", "expected": ["CONNECT-v2#5"]}
+  ]
+}

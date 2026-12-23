@@ -79,9 +79,10 @@ Keep this section up to date as they are created.
 
 - `make up`: start everything locally (db, backend on :8000, frontend on :5173). Creates `.env` from `.env.example` if missing.
 - `make down`: stop the containers, the Inspector included
-- `make check`: starts the Compose `db`, then ruff, ruff format check, mypy and pytest in `backend/`, and typecheck and oxlint in `frontend/`. Needs Docker, uv and Node 22.
-- `make seed`: run migrations and load the base scenario as a new run inside the backend container; prints the `run_id`
+- `make check`: starts the Compose `db`, then ruff, ruff format check, mypy and pytest in `backend/` (the policy tests load the local embedding model, downloaded once to `~/.cache/fastembed`), and typecheck and oxlint in `frontend/`. Needs Docker, uv and Node 22.
+- `make seed`: run migrations, ingest `policies/` (idempotent, downloads the embedding model once into a Compose volume) and load the base scenario as a new run inside the backend container; prints the `run_id`
 - `make approve ARGS="--booking ABC123 --flight FCR103"`: dev only, stores one approval in the newest run (or `--run <id>`; `--hotel CODE --rooms N` for hotels) and prints the arguments for the write tool
 - `make inspect`: start the MCP server (internal network only, `http://mcp:8001/mcp`) and the MCP Inspector, and print a link that connects to it
+- `make eval-retrieval`: policy search quality on the frozen 20-question set (recall@5 and MRR for vector, text and combined). Local and free; ingests policies first
 - `make eval`: live evaluation, costs money, never runs in CI
   $$
